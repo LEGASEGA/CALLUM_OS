@@ -1,4 +1,6 @@
 /* src/kernel/kernel.c — CallumOS full kernel (i386, Multiboot, VGA TTY, IRQs, syscalls, userland) */
+// uncomment below line to test panic handling.
+#define TEST_PANIC_HANDLER
 #include "string.h"
 #include "elf.h" // Include elf.h, it contains all the constants I need for the upcoming ELF loader.
 #include "block_device.h" // Include block_device.h, it is implimented. :)
@@ -255,8 +257,11 @@ static void print_hex16(uint16_t v, uint8_t attr){
     out[0]=h[(v>>12)&0xF]; out[1]=h[(v>>8)&0xF]; out[2]=h[(v>>4)&0xF]; out[3]=h[v&0xF]; out[4]=0; vga_write(out,attr);
 }
 static void print_hex32(uint32_t v, uint8_t attr){
-    const char* h="0123456789ABCDEF"; char out[9];
-    for(int i=0;i<8;i++) out[7-i]=h[(v>>(i*4))&0xF]; out[8]=0; vga_write(out,attr);
+    const char* h="0123456789ABCDEF"; 
+	char out[9];
+    for(int i=0;i<8;i++) {
+		out[7-i]=h[(v>>(i*4))&0xF]; out[8]=0; vga_write(out,attr);
+	}
 }
 static void speaker_on(uint32_t freq) {
     uint32_t div = 1193182 / freq;
@@ -665,7 +670,7 @@ void exc_mc_c(uint32_t eip, uint16_t cs, uint32_t eflags)
     vga_write(" EFLAGS=",0x0C); print_hex32(eflags,0x0C);
     vga_write("\n",0x0C);
 
-    panic("Aieee! Machine check exception! (could be potential hardware failure! Beware!)");
+    panic("Aieee! Machine check exception!!!!!!!!! **POTENTIAL HARDWARE FAIL!** THIS IS VERY BAD!");
 }
 
 /* ---------- User-mode helpers (COSH) ---------- */
@@ -743,12 +748,7 @@ static void show_isr_stack_probe(void){
     u_write(" TR="); u_write_hex16(tr_probe); u_write("\n");
 }
 static void show_stack_bounds(void){
-    uint32_t base = (uint32_t)kstack;
-    uint32_t top  = base + sizeof(kstack);
-    vga_write("kstack base=", 0x0A); print_hex32(base, 0x0A);
-    vga_write(" top=", 0x0A); print_hex32(top, 0x0A);
-    vga_write(" TSS.esp0=", 0x0A); print_hex32(tss.esp0, 0x0A);
-    vga_write(" TSS.ss0=", 0x0A); print_hex16(tss.ss0, 0x0A); vga_write("\n", 0x0A);
+    // DEPRACATED: floods the screen with gobbledegook. no need to print stack bounds anymore.
 }
 static void show_ret_frame(void){
     u_write("RET CS="); u_write_hex16(ret_cs);
@@ -993,7 +993,7 @@ __attribute__((noreturn)) void kernel_main(void){
     /* Load TR and capture it */
     ltr(TSSS);
     tr_probe = str_read();
-    vga_write("CallumOS booting.\n", 0x0F);
+    vga_write("CallumOS booting\n", 0x0F);
     vga_write("Setting up exceptions\n", 0x0c);
     /* Exceptions */
     idt_set_gate(0x00,(uint32_t)isr_exc_0x00,KCS,0x8E);
@@ -1051,12 +1051,16 @@ __attribute__((noreturn)) void kernel_main(void){
     outb(0xA1,0xFF);
     keyboard_enable();
     Test_Kmalloc();
-    Test_Blk_Driver();
-    vga_write("Initializing FAT32 filesystem\n",0x0c);
-    if (fat32_init() == 0)
-        vga_write("FAT32 filesystem mounted and initialized!\n", 0x0A);
-    else
-        panic("fat32 init failed");
+#ifndef TEST_PANIC_HANDLER
+    panic("TEST PANIC");
+#endif
+    vga_write("Mounting rootfs...\n",0x0c);
+	if (fat32_init() == 0) {
+        vga_write("Mounted rootfs!\n", 0x0A);
+    }        
+    else {
+        panic("Rootfs failed to mount!");
+    }
     vga_write("TR=",0x0A); print_hex16(tr_probe,0x0A);
     vga_write(" TSS.ss0=",0x0A); print_hex16(tss.ss0,0x0A);
     vga_write(" TSS.esp0=",0x0A); print_hex32(tss.esp0,0x0A); vga_write("\n",0x0A);
