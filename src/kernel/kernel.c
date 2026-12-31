@@ -650,7 +650,7 @@ void exc_gp_c(uint32_t err, uint32_t eip, uint16_t cs, uint32_t eflags){
 
     panic("General protection fault");
 }
-// This SHOULD be impossible - PAE=0 in our OS. And if it happens, it means we've done something impossible.
+// This SHOULD be impossible - PAE=0 in our OS. And if it happens, it means we've done something impossible. 
 void exc_pf_c(uint32_t err, uint32_t eip, uint16_t cs, uint32_t eflags){
     uint32_t cr2; __asm__ __volatile__(".intel_syntax noprefix\n\tmov %0, cr2\n\t.att_syntax prefix\n\t":"=r"(cr2));
     vga_write("\n[Page fault 0x0E]\n",0x0C);
@@ -738,9 +738,14 @@ __attribute__((noreturn)) static inline void u_exit(void) {
 }
 
 static void cosh_banner(void){
-    u_write("----------------------\n");
-    u_write("CallumOS Shell (COSH)\n");
-    u_write("----------------------\n");
+    u_write("  ____ ___  ____  _   _\n");
+    u_write(" / ___/ _ \\/ ___|| | | |\n");
+    u_write("| |  | | | \\___ \\| |_| |\n");
+    u_write("| |__| |_| |___) |  _  |\n");
+    u_write(" \\____\\___/|____/|_| |_|\n");
+    u_write("\n");
+    u_write(" CallumOS Shell\n");
+    u_write(" COSH v0.1\n\n");
 }
 static void show_isr_stack_probe(void){
     u_write("ISR CPL="); u_write_hex16(isr_probe_cpl);
@@ -781,6 +786,7 @@ static void user_shell(void){
         if(len==0) continue;
         if((len==3 && line[0]=='c'&&line[1]=='l'&&line[2]=='s') ||
            (len==5 && line[0]=='c'&&line[1]=='l'&&line[2]=='e'&&line[3]=='a'&&line[4]=='r')){
+            cosh_banner();
             u_clear();
         } else if(len>=2 && line[0]=='l'&&line[1]=='s'&&(len==2||line[2]==' ')){
             const char* path=line+2; while(*path==' ') path++;
@@ -876,7 +882,8 @@ static void user_shell(void){
                     "  probe  - print ISR CPL/SS/ESP/TR\n"
                     "  ret    - show last IRQ return frame\n"
                     "  exit   - exit\n"
-                    "  crash  - trigger kernel panic\n");
+                    "  crash  - trigger kernel panic\n"
+                    "  uname  - prints OS name, architecture and kernel version\n");
         } else if(len>=4 && line[0]=='e'&&line[1]=='c'&&line[2]=='h'&&line[3]=='o'){
             const char* s=line+4; while(*s==' ') s++;
             u_write(s); u_write("\n");
@@ -886,6 +893,9 @@ static void user_shell(void){
         } else if(len==5 && line[0]=='c'&&line[1]=='r'&&line[2]=='a'&&line[3]=='s'&&line[4]=='h'){
             u_write("Crashing now...\n");
             speaker_off();
+        } else if(len==5 && line[0]=='u'&&line[1]=='n'&&line[2]=='a'&&line[3]=='m'&&line[4]=='e'){
+            cosh_banner();
+            u_write("CallumOS kernel 0.1.1\nCPU:x86\n");
         } else {
             u_write("Unknown command.\n");
         }
