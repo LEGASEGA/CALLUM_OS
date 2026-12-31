@@ -64,6 +64,32 @@ require_root_for_disk_ops() {
     fi
 }
 
+LOOPDEV=""
+DISK_MOUNTED=0
+PART_LOOPDEV=""
+
+cleanup_disk_resources() {
+    if [[ "$DISK_MOUNTED" -eq 1 ]]; then
+        log "Cleaning up mount..."
+        umount "$MNT_DIR" || true
+        DISK_MOUNTED=0
+    fi
+
+    if [[ -n "$PART_LOOPDEV" ]]; then
+        log "Detaching partition loop device..."
+        "$LOSETUP" -d "$PART_LOOPDEV" || true
+        PART_LOOPDEV=""
+    fi
+
+    if [[ -n "$LOOPDEV" ]]; then
+        log "Detaching loop device..."
+        "$LOSETUP" -d "$LOOPDEV" || true
+        LOOPDEV=""
+    fi
+}
+
+
+
 #######################################
 # Environment checks
 #######################################
@@ -220,17 +246,13 @@ create_fat32_disk_image() {
     "$PARTED" -s "$DISK_IMG" mklabel msdos
     "$PARTED" -s "$DISK_IMG" mkpart primary fat32 1MiB 100%
     "$PARTED" -s "$DISK_IMG" set 1 boot on
-
+    trap cleanup_disk_resources EXIT
     log "Attaching loop device..."
-    local loopdev
-    loopdev="$("$LOSETUP" --find --show --partscan "$DISK_IMG")"
-    log "Using loop device: $loopdev"
+    LOOPDEV="$("$LOSETUP" --find --show --partscan "$DISK_IMG")"
+    log "Using loop device: $LOOPDEV"
 
-    local part="${loopdev}p1"
-    if [[ ! -b "$part" ]]; then
-        part="$loopdev"
-        log "Partition node not found; falling back to $part"
-    fi
+    PART_LOOPDEV="$("$LOSETUP" --find --show --offset 1048576 "$DISK_IMG")"
+    local part="$PART_LOOPDEV"
 
     log "Creating FAT32 filesystem on $part..."
     "$MKFS_VFAT" -F 32 -n "CALLUMOS" "$part"
@@ -238,6 +260,7 @@ create_fat32_disk_image() {
     log "Mounting FAT32 filesystem at $MNT_DIR..."
     mkdir -p "$MNT_DIR"
     mount "$part" "$MNT_DIR"
+    DISK_MOUNTED=1
 
     log "Copying ISO tree into FAT32 filesystem..."
     "$RSYNC" -a --no-owner --no-group --no-perms --delete "$ISO_DIR"/ "$MNT_DIR"/
@@ -249,14 +272,9 @@ create_fat32_disk_image() {
         --target=i386-pc \
         --boot-directory="$MNT_DIR/boot" \
         --modules="normal multiboot biosdisk part_msdos fat" \
-        "$loopdev"
+        "$LOOPDEV"
 
     sync
-    log "Unmounting..."
-    umount "$MNT_DIR"
-
-    log "Detaching loop device..."
-    "$LOSETUP" -d "$loopdev"
 
     ok "FAT32 disk image created and GRUB installed: $DISK_IMG"
 }
@@ -269,7 +287,14 @@ run_qemu() {
     command -v "$QEMU" >/dev/null 2>&1 || error "QEMU not found; install qemu-system-i386 or set QEMU env var"
     [[ -f "$DISK_IMG" ]] || error "Disk image '$DISK_IMG' not found. Run '$0 all' first."
     log "Launching QEMU with disk image..."
-    "$QEMU" -drive file="$DISK_IMG",format=raw -boot d -m 256M -smp 4
+    "$QEMU" -drive file="$DISK_IMG",format=raw -boot c -m 256M -smp 4
+}
+
+run_qemuvnc() {
+    command -v "$QEMU" >/dev/null 2>&1 || error "QEMU not found; install qemu-system-i386 or set QEMU env var"
+    [[ -f "$DISK_IMG" ]] || error "Disk image '$DISK_IMG' not found. Run '$0 all' first."
+    log "Launching QEMU with disk image..."
+    "$QEMU" -drive file="$DISK_IMG",format=raw -boot c -m 256M -smp 4 -display vnc=:1
 }
 
 #######################################
@@ -295,6 +320,7 @@ Commands:
   iso       Build only the ISO (requires compiled kernel)
   disk      Build only the FAT32 disk image from existing ISO (requires root)
   run       Run QEMU with the built disk image
+  runvnc    Run QEMU with the built disk image and VNC
   clean     Remove build artifacts
   help      Show this help
 
@@ -354,6 +380,9 @@ main() {
             ;;
         run)
             run_qemu
+            ;;
+        runvnc)
+            run_qemuvnc
             ;;
         clean)
             clean

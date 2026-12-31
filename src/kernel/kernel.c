@@ -260,8 +260,9 @@ static void print_hex32(uint32_t v, uint8_t attr){
     const char* h="0123456789ABCDEF"; 
 	char out[9];
     for(int i=0;i<8;i++) {
-		out[7-i]=h[(v>>(i*4))&0xF]; out[8]=0; vga_write(out,attr);
-	}
+		out[7-i]=h[(v>>(i*4))&0xF]; out[8]=0; 
+	}// Populate the out array before writing to the screen so that it doesnt write multiple times - LEGA
+    vga_write(out,attr);
 }
 static void speaker_on(uint32_t freq) {
     uint32_t div = 1193182 / freq;
@@ -1070,5 +1071,5 @@ __attribute__((noreturn)) void kernel_main(void){
 #ifndef TEST_KRETURN_PANIC
     enter_userland(user_entry); // You're in user space, wether you like it or not!
 #endif
-    panic("Aiee! kernel_main returned!"); // This should NEVER HAPPEN! If it does, we've fucked up, big time. (the CPU will execute garbage instructions if this happens, and reboot.)
+    panic("Aiee! kernel_main returned! That cant be good"); // This should NEVER HAPPEN! If it does, we've fucked up, big time. (the CPU will execute garbage instructions if this happens, and reboot.)
 }
