@@ -3,7 +3,7 @@
 CallumOS is a small 32-bit x86 operating-system kernel written in C and
 assembly. It boots through GRUB using the Multiboot protocol and currently
 launches a simple user-mode shell called COSH.
-
+This was not made entirely by me, however because i couldnt contribute i made a fork to push my changes to.
 This is an experimental operating-system project. It is useful for exploring
 booting, x86 privilege levels, interrupts, system calls, device I/O, and basic
 kernel memory management. It is not intended to be a daily-use operating
